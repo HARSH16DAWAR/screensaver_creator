@@ -1,0 +1,25 @@
+# Build outputs
+*.scr
+*.o
+*.exe
+
+# Temporary build files
+_embedded_image.tmp
+_resource.rc
+_resource.o
+
+# Images (embed your own — do not commit)
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.tiff
+*.gif
+
+# Editor / OS
+.vscode/
+*.suo
+*.user
+Thumbs.db
+desktop.ini
+.DS_Store
