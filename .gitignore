@@ -2,8 +2,11 @@
 *.scr
 *.o
 
-# Compiled GUI binary (build from source with gui/build_gui.bat)
-ScreensaverCreator.exe
+# Compiled binaries (built by CI and attached to GitHub Releases)
+*.exe
+
+# Release packages
+*.zip
 
 # Temporary build files
 _embedded_image.tmp

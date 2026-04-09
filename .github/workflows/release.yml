@@ -1,0 +1,96 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      # ── 1. Checkout ──────────────────────────────────────────────────────────
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── 2. Install MinGW-w64 ─────────────────────────────────────────────────
+      - name: Install MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+          update: false
+
+      # ── 3. Build GUI (ScreensaverCreator.exe) ────────────────────────────────
+      - name: Build GUI
+        shell: pwsh
+        run: |
+          $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /optimize+ /target:winexe `
+            /out:ScreensaverCreator.exe `
+            /r:System.dll `
+            /r:System.Drawing.dll `
+            /r:System.Windows.Forms.dll `
+            gui/ScreensaverCreator.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host "GUI build OK"
+
+      # ── 4. Verify build tools work ───────────────────────────────────────────
+      - name: Verify toolchain
+        shell: msys2 {0}
+        run: |
+          export PATH="/mingw64/bin:$PATH"
+          g++ --version
+          windres --version
+
+      # ── 5. Package release zip ───────────────────────────────────────────────
+      #   Contains everything a user needs to build screensavers on their machine
+      - name: Package release
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}"
+          $dir = "screensaver-creator-$version"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+
+          # Binaries & sources
+          Copy-Item ScreensaverCreator.exe   $dir/
+          Copy-Item screensaver.cpp          $dir/
+          Copy-Item resource.h               $dir/
+          Copy-Item build.bat                $dir/
+          Copy-Item README.md                $dir/
+          Copy-Item LICENSE                  $dir/
+
+          # Zip it
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+          Write-Host "Package: $dir.zip"
+
+      # ── 6. Create GitHub Release ─────────────────────────────────────────────
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Screensaver Creator ${{ github.ref_name }}"
+          body: |
+            ## What's in this release
+
+            | File | Description |
+            |------|-------------|
+            | `ScreensaverCreator.exe` | GUI wizard — browse, pick output, click Build |
+            | `screensaver-creator-*.zip` | Full package: GUI + source + build script |
+
+            ## Requirements
+            To use the GUI or build screensavers, you need **MinGW-w64** (`g++` + `windres`) on your PATH.
+            See the [README](https://github.com/${{ github.repository }}#prerequisites) for install instructions.
+
+            ## Quick start
+            1. Download `ScreensaverCreator.exe`
+            2. Place it in the same folder as `screensaver.cpp`, `resource.h`, and `build.bat`
+            3. Run it, browse to your image, pick an output folder, click **Build Screensaver**
+          files: |
+            ScreensaverCreator.exe
+            screensaver-creator-${{ github.ref_name }}.zip
+          draft: false
+          prerelease: false
