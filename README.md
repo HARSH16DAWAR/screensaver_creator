@@ -1,6 +1,6 @@
 # Screensaver Creator
 
-[![Latest Release](https://img.shields.io/github/v/release/YOUR_USERNAME/screensaver-creator?label=download&style=flat-square)](https://github.com/YOUR_USERNAME/screensaver-creator/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/HARSH16DAWAR/screensaver-creator?label=download&style=flat-square)](https://github.com/HARSH16DAWAR/screensaver-creator/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 Build a portable Windows screensaver (`.scr`) from any JPEG or PNG image. The image is embedded directly into the executable — no external files are needed on the target machine.
@@ -10,7 +10,7 @@ Build a portable Windows screensaver (`.scr`) from any JPEG or PNG image. The im
 ## Download
 
 > **Just want to create a screensaver?**
-> Head to the [Releases](https://github.com/YOUR_USERNAME/screensaver-creator/releases/latest) page and download:
+> Head to the [Releases](https://github.com/HARSH16DAWAR/screensaver-creator/releases/latest) page and download:
 >
 > | File | What it is |
 > |------|-----------|
