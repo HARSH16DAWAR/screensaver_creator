@@ -1,7 +1,9 @@
 # Build outputs
 *.scr
 *.o
-*.exe
+
+# Compiled GUI binary (build from source with gui/build_gui.bat)
+ScreensaverCreator.exe
 
 # Temporary build files
 _embedded_image.tmp
