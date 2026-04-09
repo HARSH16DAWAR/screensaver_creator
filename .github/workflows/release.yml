@@ -30,12 +30,16 @@ jobs:
         shell: pwsh
         run: |
           $csc = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $src = Join-Path $env:GITHUB_WORKSPACE "gui\ScreensaverCreator.cs"
+          $out = Join-Path $env:GITHUB_WORKSPACE "ScreensaverCreator.exe"
+          Write-Host "Source: $src"
+          Write-Host "Output: $out"
           & $csc /nologo /optimize+ /target:winexe `
-            /out:ScreensaverCreator.exe `
+            /out:"$out" `
             /r:System.dll `
             /r:System.Drawing.dll `
             /r:System.Windows.Forms.dll `
-            gui/ScreensaverCreator.cs
+            "$src"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Write-Host "GUI build OK"
 
