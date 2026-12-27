@@ -3,7 +3,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/HARSH16DAWAR/screensaver-creator?label=download&style=flat-square)](https://github.com/HARSH16DAWAR/screensaver-creator/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-Build a portable Windows screensaver (`.scr`) from any JPEG or PNG image. The image is embedded directly into the executable — no external files are needed on the target machine.
+Build a portable Windows screensaver (`.scr`) from any JPEG, PNG or WebP image. The image is embedded directly into the executable — no external files are needed on the target machine.
 
 ---
 
@@ -68,9 +68,20 @@ build.bat <path-to-image>
 ```
 build.bat C:\Pictures\wallpaper.jpg
 build.bat photo.png
+build.bat photo.webp
+```
+
+For a slideshow, pass several images. Set `SLIDE_SECONDS` to change the time per slide (default 5):
+```
+set SLIDE_SECONDS=10
+build.bat one.jpg two.png three.webp
 ```
 
 This produces `screensaver.scr` in the project directory.
+
+### Option C — Ask an AI agent
+
+Open this folder in a coding agent and describe what you want, for example: *"Make a screensaver from the pictures in my Goa folder, change every 8 seconds."* [AGENTS.md](AGENTS.md) tells the agent how to do the rest.
 
 ---
 
@@ -83,6 +94,9 @@ This produces `screensaver.scr` in the project directory.
 | BMP | `.bmp` |
 | TIFF | `.tiff`, `.tif` |
 | GIF | `.gif` |
+| WebP | `.webp` (still images; animated files use the first frame only) |
+
+WebP files are embedded unchanged, so they keep the `.scr` small. They are decoded with the Windows WebP codec (**WebP Image Extensions** in the Microsoft Store, preinstalled on most Windows 10/11 PCs). Both the PC that builds the screensaver and the PCs that run it need the codec; without it the screen stays black. Use JPEG if you must support PCs without it.
 
 ---
 
@@ -118,7 +132,7 @@ Right-click `screensaver.scr` and select **Install**.
 
 At runtime the screensaver:
 - Reads the embedded image from its own PE resource section via `FindResource` / `LoadResource`
-- Decodes it with **GDI+** (handles JPEG, PNG, and more natively)
+- Decodes it with **GDI+** (JPEG, PNG, and more) or **WIC** (WebP)
 - Renders it letterboxed on a black background using double-buffered GDI
 - Covers the entire virtual desktop (all monitors)
 - Exits on any key press, mouse click, or mouse movement > 3 px
@@ -139,6 +153,7 @@ screensaver-creator/
 ├── screensaver.cpp          # Win32 + GDI+ screensaver source
 ├── resource.h               # Resource ID definition
 ├── build.bat                # CLI build script
+├── AGENTS.md                # Instructions for AI agents
 ├── gui/
 │   ├── ScreensaverCreator.cs  # WinForms GUI source
 │   └── build_gui.bat          # Compiles the GUI exe
@@ -151,7 +166,7 @@ screensaver-creator/
 ## Antivirus / Sandbox Notes
 
 Some scanners flag statically linked MinGW binaries with embedded compressed images as suspicious.
-All findings are false positives — see [sandbox_findings.md](sandbox_findings.md) for a detailed breakdown.
+All findings are false positives.
 
 ---
 

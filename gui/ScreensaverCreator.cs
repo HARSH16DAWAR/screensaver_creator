@@ -378,16 +378,19 @@ public class ScreensaverCreator : Form
     {
         string filter = _mode == Mode.AnimatedGif
             ? "Animated GIF|*.gif|All files|*.*"
-            : "Image files|*.jpg;*.jpeg;*.png;*.bmp;*.tiff;*.tif;*.gif|All files|*.*";
+            : "Image files|*.jpg;*.jpeg;*.png;*.bmp;*.tiff;*.tif;*.gif;*.webp|All files|*.*";
 
         var dlg = new OpenFileDialog { Title = "Select an image", Filter = filter };
         if (dlg.ShowDialog() != DialogResult.OK) return;
 
         txtImagePath.Text = dlg.FileName;
         try {
-            picPreview.Image = Image.FromFile(dlg.FileName);
+            picPreview.Image = IsWebP(dlg.FileName)
+                ? Image.FromStream(WebPToPng(dlg.FileName, false))
+                : Image.FromFile(dlg.FileName);
             lblPreviewHint.Visible = false;
-        } catch {
+        } catch (Exception ex) {
+            if (IsWebP(dlg.FileName)) Error(ex.Message);
             picPreview.Image = null;
             lblPreviewHint.Visible = true;
         }
@@ -397,7 +400,7 @@ public class ScreensaverCreator : Form
     {
         var dlg = new OpenFileDialog {
             Title      = "Select images for slideshow",
-            Filter     = "Image files|*.jpg;*.jpeg;*.png;*.bmp;*.tiff;*.tif|All files|*.*",
+            Filter     = "Image files|*.jpg;*.jpeg;*.png;*.bmp;*.tiff;*.tif;*.webp|All files|*.*",
             Multiselect = true
         };
         if (dlg.ShowDialog() != DialogResult.OK) return;
@@ -480,8 +483,9 @@ public class ScreensaverCreator : Form
             int id = 101;
             foreach (string imgPath in imagePaths) {
                 string tmp = Path.Combine(_baseDir, "_img_" + id + ".tmp");
-                File.Copy(imgPath, tmp, true);
                 tmpFiles.Add(tmp);
+                if (IsWebP(imgPath)) WebPToPng(imgPath, true).Dispose(); // validate only
+                File.Copy(imgPath, tmp, true);
                 rcLines.AppendLine(id + " RCDATA \"" + "_img_" + id + ".tmp" + "\"");
                 id++;
             }
@@ -499,7 +503,7 @@ public class ScreensaverCreator : Form
             string args =
                 "-O2 -std=c++14 " + slideDefine + " \"" + srcCpp + "\" \"" + tmpObj + "\" -o \"" + outputPath + "\" " +
                 "-lgdiplus -lgdi32 -lole32 -luuid -lshell32 " +
-                "-mwindows -static -static-libgcc -static-libstdc++";
+                "-mwindows -s -static -static-libgcc -static-libstdc++";
             if (!Exec("g++", args, _baseDir))
                 return false;
 
@@ -511,6 +515,40 @@ public class ScreensaverCreator : Form
             TryDelete(tmpRc);
             TryDelete(tmpObj);
             foreach (string f in tmpFiles) TryDelete(f);
+        }
+    }
+
+    // ── WebP support ──────────────────────────────────────────────────────────
+    // The original WebP bytes are embedded in the .scr to keep it small. This
+    // in-memory conversion is only for the preview and to validate the file.
+    private static bool IsWebP(string path)
+    {
+        return Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private MemoryStream WebPToPng(string path, bool warnIfAnimated)
+    {
+        try {
+            System.Windows.Media.Imaging.BitmapDecoder decoder;
+            using (var input = File.OpenRead(path))
+                decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(input,
+                    System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+                    System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+
+            if (warnIfAnimated && decoder.Frames.Count > 1)
+                Log("  Animated WebP: only the first frame is shown. Convert it to GIF to keep the animation.",
+                    Color.FromArgb(200, 180, 100));
+
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(
+                decoder.Frames[0], null, null, null));
+            var png = new MemoryStream();
+            encoder.Save(png);
+            png.Position = 0;
+            return png;
+        } catch (Exception ex) {
+            throw new InvalidOperationException("Could not decode " + Path.GetFileName(path) + ": " + ex.Message +
+                " Check that the file is valid and that WebP Image Extensions (Microsoft Store) is installed.", ex);
         }
     }
 

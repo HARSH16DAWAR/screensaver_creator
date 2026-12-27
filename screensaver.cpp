@@ -7,6 +7,7 @@
 #include <propidl.h>
 #include <gdiplus.h>
 #include <shellapi.h>
+#include <wincodec.h>
 #include <algorithm>
 #include <vector>
 #include "resource.h"
@@ -38,6 +39,52 @@ static int  g_slideIndex      = 0;
 #endif
 static UINT g_slideDurationMs = SLIDE_DURATION_MS;
 
+// ── decode WebP through WIC (GDI+ has no WebP decoder) ───────────────────────
+static bool IsWebP(const void* data, DWORD size)
+{
+    const char* p = (const char*)data;
+    return size >= 12 && !memcmp(p, "RIFF", 4) && !memcmp(p + 8, "WEBP", 4);
+}
+
+static Image* DecodeWithWic(IStream* pStream)
+{
+    IWICImagingFactory*    factory   = nullptr;
+    IWICBitmapDecoder*     decoder   = nullptr;
+    IWICBitmapFrameDecode* frame     = nullptr;
+    IWICFormatConverter*   converter = nullptr;
+    Bitmap*                result    = nullptr;
+    UINT w = 0, h = 0;
+
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_IWICImagingFactory, (void**)&factory)) &&
+        SUCCEEDED(factory->CreateDecoderFromStream(pStream, nullptr,
+                                   WICDecodeMetadataCacheOnDemand, &decoder)) &&
+        SUCCEEDED(decoder->GetFrame(0, &frame)) &&
+        SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
+        SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppPBGRA,
+                                   WICBitmapDitherTypeNone, nullptr, 0.0,
+                                   WICBitmapPaletteTypeCustom)) &&
+        SUCCEEDED(converter->GetSize(&w, &h)) && w && h)
+    {
+        result = new Bitmap(w, h, PixelFormat32bppPARGB);
+        Rect rc(0, 0, w, h);
+        BitmapData bits;
+        bool ok = result->LockBits(&rc, ImageLockModeWrite, PixelFormat32bppPARGB, &bits) == Ok;
+        if (ok) {
+            ok = SUCCEEDED(converter->CopyPixels(nullptr, bits.Stride,
+                                                 bits.Stride * h, (BYTE*)bits.Scan0));
+            result->UnlockBits(&bits);
+        }
+        if (!ok) { delete result; result = nullptr; }
+    }
+
+    if (converter) converter->Release();
+    if (frame)     frame->Release();
+    if (decoder)   decoder->Release();
+    if (factory)   factory->Release();
+    return result;
+}
+
 // ── load one image from a numbered RCDATA resource ───────────────────────────
 static Image* LoadImageFromResourceId(int id)
 {
@@ -63,6 +110,12 @@ static Image* LoadImageFromResourceId(int id)
     if (FAILED(CreateStreamOnHGlobal(hMem, TRUE, &pStream))) {
         GlobalFree(hMem);
         return nullptr;
+    }
+
+    if (IsWebP(pSrc, nSize)) {
+        Image* webp = DecodeWithWic(pStream);
+        pStream->Release();
+        return webp;
     }
 
     Image* pImg = new Image(pStream);
@@ -300,6 +353,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int)
     }
 
     // ── load all embedded images ──────────────────────────────────────────────
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); // for WIC (WebP)
     LoadAllImages();
 
     // ── determine animation mode ──────────────────────────────────────────────
