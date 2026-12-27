@@ -3,8 +3,8 @@ setlocal
 
 echo [1/2] Looking for C# compiler...
 
-:: Try dotnet first
-where dotnet >nul 2>&1
+:: Try dotnet first (needs the SDK; a runtime-only install cannot build)
+dotnet --list-sdks 2>nul | findstr "." >nul
 if not errorlevel 1 (
     echo Found: dotnet
     goto :use_dotnet
@@ -44,6 +44,7 @@ copy /y ScreensaverCreator.cs "%TEMP%\sscreator_build\" >nul
     echo     ^<AssemblyName^>ScreensaverCreator^</AssemblyName^>
     echo     ^<Nullable^>disable^</Nullable^>
     echo     ^<UseWindowsForms^>true^</UseWindowsForms^>
+    echo     ^<UseWPF^>true^</UseWPF^>
     echo   ^</PropertyGroup^>
     echo ^</Project^>
 ) > "%TEMP%\sscreator_build\sscreator.csproj"
@@ -57,7 +58,8 @@ goto :done
 echo Found: %CSC%
 echo [2/2] Compiling with csc.exe...
 
-"%CSC%" /nologo /optimize+ /target:winexe /out:ScreensaverCreator.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ScreensaverCreator.cs
+for %%D in ("%CSC%") do set "FW=%%~dpD"
+"%CSC%" /nologo /optimize+ /target:winexe /out:ScreensaverCreator.exe /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Xaml.dll /r:"%FW%WPF\PresentationCore.dll" /r:"%FW%WPF\WindowsBase.dll" ScreensaverCreator.cs
 if errorlevel 1 ( echo ERROR: Compilation failed. & exit /b 1 )
 
 :done

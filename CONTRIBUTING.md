@@ -32,6 +32,7 @@ screensaver-creator/
 │   └── workflows/
 │       └── release.yml      # GitHub Actions: build + publish on version tag
 │
+├── AGENTS.md                # Instructions for AI agents
 ├── README.md
 ├── CONTRIBUTING.md
 └── LICENSE
@@ -78,7 +79,7 @@ copy gui\ScreensaverCreator.exe .
    ```
 2. Make your changes and test them locally (see above)
 3. Commit with a clear message describing what and why
-4. Push to your fork and open a pull request against `master`
+4. Push to your fork and open a pull request against `main`
 5. In the PR description, explain the change and attach a screenshot if it touches the GUI
 
 ## Releasing a new version (maintainers)
